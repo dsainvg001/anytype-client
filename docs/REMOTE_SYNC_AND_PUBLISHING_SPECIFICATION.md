@@ -94,11 +94,31 @@ Anytype allows users to publish encrypted local documents/pages to the **Public 
 
 ---
 
-### 4.1 Publishing RPC Command Catalog
+### 4.1 Site Formation Architecture: Local vs Cloud Pipeline
+
+A common question when architecture planning is: **Where is the web site formed (Local or Cloud)?**
+
+In Anytype's local-first architecture, site formation is a **hybrid two-stage pipeline (Local Compile -> Cloud Push)**:
+
+1. **Local Formation Phase (Client / Local Backend):**
+   - Documents in Anytype are local-first and zero-knowledge encrypted on the user's device.
+   - When the user triggers `PublishingCreate`, the **local backend/client** performs the site generation:
+     - Decrypts the local document blocks, relations, and media assets.
+     - Compiles the block hierarchy into standard web-renderable HTML, CSS, JavaScript bundles, and JSON metadata.
+     - Resolves internal page-links and references into public URI web paths.
+2. **Cloud Deployment Phase (Publishing Gateway Node):**
+   - The compiled static site bundle and assets are pushed via `PublishingCreate` to the **Remote Cloud Gateway / IPFS Node**.
+   - The Cloud Gateway hosts the static web pages, manages public SSL certificates, binds custom domain names / subdomains (e.g., `https://anytype.page/<uri>`), and handles public HTTP traffic for web visitors.
+
+> **Summary:** The site bundle is **generated locally** on the user's device (to preserve zero-knowledge encryption until explicitly published) and then **pushed to the cloud gateway** for hosting and web distribution.
+
+---
+
+### 4.2 Publishing RPC Command Catalog
 
 | Route / Command | Payload Parameters | Description & Expected Server Action |
 | :--- | :--- | :--- |
-| `PublishingCreate` | `spaceId`, `objectId`, `uri`, `joinSpace` | Decrypts and exports object snapshot to public web publishing gateway / IPFS node and maps human-readable `uri`. |
+| `PublishingCreate` | `spaceId`, `objectId`, `uri`, `joinSpace` | Decrypts, compiles, and uploads object snapshot to public web publishing gateway / IPFS node and maps human-readable `uri`. |
 | `PublishingRemove` | `spaceId`, `objectId` | Unpublishes object from web gateway and revokes public URI mapping. |
 | `PublishingList` | `spaceId` | Returns catalog of all published objects and URIs for a space. |
 | `PublishingResolveUri` | `uri` | Resolves public URI slug (e.g. `my-page`) to internal `spaceId` and `objectId`. |
@@ -106,11 +126,11 @@ Anytype allows users to publish encrypted local documents/pages to the **Public 
 
 ---
 
-### 4.2 Web Publishing Architecture & Gateway Pipeline
+### 4.3 Web Publishing Gateway Pipeline
 
 When a user executes `PublishingCreate`:
-1. **Document Bundling:** The backend extracts the target document's block hierarchy, images, custom types, and relations.
-2. **HTML / Asset Rendering:** Page content is serialized into web-standard HTML/CSS/JSON bundles or static website assets.
+1. **Document Bundling:** The local backend extracts the target document's block hierarchy, images, custom types, and relations.
+2. **HTML / Asset Rendering:** Page content is compiled locally into web-standard HTML/CSS/JSON bundles or static website assets.
 3. **Gateway Deployment:** The bundle is uploaded to the publishing gateway node (e.g. `https://anytype.page/<uri>` or IPFS CID).
 4. **Subdomain / Custom URI Routing:** The gateway maintains a reverse lookup index mapping public URIs to active document version hashes.
 
