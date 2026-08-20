@@ -1,35 +1,26 @@
-# Anytype Master Backend API, Synchronization & Publishing Specification
+# Anytype Backend API Routes, Sync & Publishing Master Specification
 
 ## 1. Executive Summary & Architectural Overview
 
-This document provides a comprehensive, unified master specification for any backend service aiming to serve as a compatible drop-in replacement or alternative backend for the Anytype Desktop/Web client (`anytype-ts`).
+This document serves as the single complete specification for building an alternative backend system targeting the Anytype client (`anytype-ts`).
 
-### 1.1 Existing Architecture vs. New Alternative Architecture
+### 1.1 Architectural Comparison
 - **Existing Production Architecture (`anytype-heart`):**
-  - **Runtime:** Go binary running locally (`anytypeHelper`).
-  - **Protocol:** gRPC-Web over HTTP/1.1 or HTTP/2 using binary framing (`application/grpc-web+proto`) for unary RPC calls and base64 HTTP event streaming (`listenEvents`) for real-time pushed updates.
-  - **Data Engine:** Client-side zero-knowledge encryption with CRDT block trees over `any-sync` network protocol.
+  - Local Go binary (`anytypeHelper`) running on localhost.
+  - Protobuf over gRPC-Web binary framing (`application/grpc-web+proto`) for RPC commands.
+  - Base64 HTTP event stream (`listenEvents`) for real-time pushed updates.
+  - Client-side zero-knowledge encryption with CRDT block trees over `any-sync` network protocol.
 
-- **Requirements for an Alternative Backend (REST / GraphQL / WebSocket / Microservices):**
-  - **Endpoint Compatibility:** Must handle all ~120+ RPC commands listed across 18 functional domains.
-  - **Real-Time Push Transport:** Replace base64 HTTP event streams with WebSockets (`ws://` / `wss://`) or Server-Sent Events (SSE).
-  - **Dynamic Schema Storage:** Support protobuf `Struct` and `Value` dynamic key-value encoding (e.g. PostgreSQL `jsonb` or SQLite `JSON1`).
-
----
-
-## 2. Dynamic Data Serialization (`Struct` & `Value` Model)
-
-Anytype uses dynamic key-value structures for document properties, relation attributes, and block fields.
-
-### 2.1 Coercion & Wire Rules
-- `undefined` values must be coerced to `null` on encoding.
-- `Decode` operations preserve native Primitive types (Strings, Numbers, Booleans, Arrays, and Nested Objects).
+- **Requirements for an Alternative Backend (REST / GraphQL / WebSockets):**
+  - **RPC Commands:** Endpoint routes for all ~120+ commands across 18 functional domains.
+  - **Real-time Push Transport:** WebSockets (`ws://` / `wss://`) or Server-Sent Events (SSE) to push block, chat, and sync state mutations.
+  - **Dynamic Schema Storage:** Support protobuf `Struct` and `Value` dynamic key-value storage (e.g., PostgreSQL `jsonb` or SQLite `JSON1`).
 
 ---
 
-## 3. Exhaustive Command Catalog Across 18 Functional Domains
+## 2. Complete Backend RPC Command Catalog (18 Domains)
 
-Below is the complete catalog of all backend RPC commands supported by `src/ts/lib/api/command.ts`.
+Below is the exhaustive catalog of all backend RPC commands supported by `src/ts/lib/api/command.ts`.
 
 ---
 
@@ -252,22 +243,317 @@ Below is the complete catalog of all backend RPC commands supported by `src/ts/l
 
 ---
 
-## 4. Real-time Event Stream State Machine
+## 3. Site Formation Architecture: Local Compile vs Cloud Gateway Pipeline
 
-The backend pushes real-time events over the active event stream (`listenEvents`).
+When publishing a document to the web (`PublishingCreate`):
 
-### Key Push Events:
-1. **`BlockSetChildrenIds` / `BlockAdd` / `BlockRemove` / `BlockSetFields`**: Live block tree updates.
-2. **`ObjectView`**: Object metadata or block tree re-indexed event.
-3. **`SubscriptionAdd` / `SubscriptionPosition` / `SubscriptionRemove`**: Incremental updates for active search or dataview queries.
-4. **`ChatMessageAdd` / `ChatMessageEdit` / `ChatMessageDelete`**: Chat stream updates.
-5. **`SyncStatus` / `Progress`**: Real-time progress updates for file transfers, imports, and background P2P sync.
+1. **Local Compile Phase (Client Device):**
+   - Documents are zero-knowledge encrypted on local storage.
+   - When the publishing function is executed, the **local exporter function** decrypts document blocks, compiles the block hierarchy into semantic HTML/CSS/JS bundles, and resolves internal page references to public URI paths.
+2. **Cloud Gateway Phase (Remote Gateway / IPFS):**
+   - The compiled static site bundle is pushed to the **Remote Publishing Gateway / IPFS node**.
+   - The Gateway serves public HTTP requests, manages SSL certificates, and maps public URIs (e.g. `https://anytype.page/<uri>`).
 
 ---
 
-## 5. Public Web Publishing Pipeline: Local Compile vs Cloud Gateway
+## 4. 10 Page/Block Types & Their Static HTML Counterparts
 
-1. **Local Compilation Phase:** Client/local backend decrypts local block CRDT trees and compiles them into static HTML/CSS/JSON bundles.
-2. **Cloud Gateway Deployment Phase:** Bundle is uploaded via `PublishingCreate` to the remote publishing gateway or IPFS node for hosting on public URLs.
+Below are **10 concrete examples** showing the input native Anytype block JSON model alongside its corresponding compiled static HTML page output when published.
+
+---
+
+### Example 1: Standard Document Page (Heading + Text)
+
+#### Input Native Anytype Block JSON:
+```json
+{
+  "id": "doc_root",
+  "children": [
+    { "id": "b1", "type": "text", "style": "h1", "text": "Architecture Overview" },
+    { "id": "b2", "type": "text", "style": "paragraph", "text": "Anytype is a local-first knowledge management system." }
+  ]
+}
+```
+
+#### Compiled Static HTML Counterpart:
+```html
+<article class="anytype-page" data-page-id="doc_root">
+  <h1 class="block-h1">Architecture Overview</h1>
+  <p class="block-paragraph">Anytype is a local-first knowledge management system.</p>
+</article>
+```
+
+---
+
+### Example 2: Checklist / Task List Page
+
+#### Input Native Anytype Block JSON:
+```json
+{
+  "id": "task_root",
+  "children": [
+    { "id": "t1", "type": "text", "style": "checkbox", "text": "Setup gRPC server", "checked": true },
+    { "id": "t2", "type": "text", "style": "checkbox", "text": "Deploy publishing gateway", "checked": false }
+  ]
+}
+```
+
+#### Compiled Static HTML Counterpart:
+```html
+<ul class="anytype-task-list">
+  <li class="task-item is-completed">
+    <input type="checkbox" checked disabled />
+    <span class="task-text">Setup gRPC server</span>
+  </li>
+  <li class="task-item">
+    <input type="checkbox" disabled />
+    <span class="task-text">Deploy publishing gateway</span>
+  </li>
+</ul>
+```
+
+---
+
+### Example 3: Callout / Warning Card Page
+
+#### Input Native Anytype Block JSON:
+```json
+{
+  "id": "callout_root",
+  "children": [
+    {
+      "id": "c1",
+      "type": "callout",
+      "text": "Security Warning: Keep your seed recovery phrase offline.",
+      "fields": { "iconEmoji": "⚠️", "backgroundColor": "red" }
+    }
+  ]
+}
+```
+
+#### Compiled Static HTML Counterpart:
+```html
+<aside class="block-callout bg-red">
+  <span class="callout-icon">⚠️</span>
+  <div class="callout-content">Security Warning: Keep your seed recovery phrase offline.</div>
+</aside>
+```
+
+---
+
+### Example 4: Code Block Page
+
+#### Input Native Anytype Block JSON:
+```json
+{
+  "id": "code_root",
+  "children": [
+    {
+      "id": "code1",
+      "type": "code",
+      "text": "const sync = new AnySyncClient();\nawait sync.connect();",
+      "fields": { "language": "typescript" }
+    }
+  ]
+}
+```
+
+#### Compiled Static HTML Counterpart:
+```html
+<pre class="block-code-wrapper"><code class="language-typescript">const sync = new AnySyncClient();
+await sync.connect();</code></pre>
+```
+
+---
+
+### Example 5: Image & Media Page
+
+#### Input Native Anytype Block JSON:
+```json
+{
+  "id": "media_root",
+  "children": [
+    {
+      "id": "img1",
+      "type": "image",
+      "fields": { "url": "https://pub.anytype.io/assets/diagram.png", "caption": "Network Diagram" }
+    }
+  ]
+}
+```
+
+#### Compiled Static HTML Counterpart:
+```html
+<figure class="block-image-wrapper">
+  <img src="https://pub.anytype.io/assets/diagram.png" alt="Network Diagram" loading="lazy" />
+  <figcaption class="image-caption">Network Diagram</figcaption>
+</figure>
+```
+
+---
+
+### Example 6: Web Bookmark / Link Embed Page
+
+#### Input Native Anytype Block JSON:
+```json
+{
+  "id": "bookmark_root",
+  "children": [
+    {
+      "id": "bm1",
+      "type": "bookmark",
+      "fields": {
+        "url": "https://anytype.io",
+        "title": "Anytype Official Site",
+        "description": "Local-first knowledge OS.",
+        "icon": "https://anytype.io/favicon.ico"
+      }
+    }
+  ]
+}
+```
+
+#### Compiled Static HTML Counterpart:
+```html
+<a href="https://anytype.io" target="_blank" rel="noopener noreferrer" class="block-bookmark-card">
+  <div class="bookmark-info">
+    <div class="bookmark-title"><img src="https://anytype.io/favicon.ico" class="favicon" /> Anytype Official Site</div>
+    <div class="bookmark-desc">Local-first knowledge OS.</div>
+  </div>
+</a>
+```
+
+---
+
+### Example 7: Dataview Table Database Page
+
+#### Input Native Anytype Block JSON:
+```json
+{
+  "id": "table_root",
+  "children": [
+    {
+      "id": "dv1",
+      "type": "dataview",
+      "fields": { "layout": "table" },
+      "rows": [
+        { "id": "r1", "name": "Feature A", "status": "Done" },
+        { "id": "r2", "name": "Feature B", "status": "Planned" }
+      ]
+    }
+  ]
+}
+```
+
+#### Compiled Static HTML Counterpart:
+```html
+<div class="dataview-wrapper">
+  <table class="dataview-table">
+    <thead>
+      <tr><th>Name</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Feature A</td><td><span class="badge badge-done">Done</span></td></tr>
+      <tr><td>Feature B</td><td><span class="badge badge-planned">Planned</span></td></tr>
+    </tbody>
+  </table>
+</div>
+```
+
+---
+
+### Example 8: Kanban Board Page
+
+#### Input Native Anytype Block JSON:
+```json
+{
+  "id": "kanban_root",
+  "children": [
+    {
+      "id": "kb1",
+      "type": "dataview",
+      "fields": { "layout": "board", "groupBy": "status" },
+      "groups": [
+        { "title": "To Do", "cards": [{ "title": "Setup CI/CD" }] },
+        { "title": "Done", "cards": [{ "title": "Write Docs" }] }
+      ]
+    }
+  ]
+}
+```
+
+#### Compiled Static HTML Counterpart:
+```html
+<div class="kanban-board">
+  <div class="kanban-column">
+    <h3 class="column-title">To Do</h3>
+    <div class="kanban-card">Setup CI/CD</div>
+  </div>
+  <div class="kanban-column">
+    <h3 class="column-title">Done</h3>
+    <div class="kanban-card">Write Docs</div>
+  </div>
+</div>
+```
+
+---
+
+### Example 9: LaTeX Math Formula Page
+
+#### Input Native Anytype Block JSON:
+```json
+{
+  "id": "latex_root",
+  "children": [
+    {
+      "id": "lx1",
+      "type": "latex",
+      "text": "E = mc^2"
+    }
+  ]
+}
+```
+
+#### Compiled Static HTML Counterpart:
+```html
+<div class="block-latex-wrapper" data-expr="E = mc^2">
+  <span class="katex-display"><span class="katex"><math><semantics><mrow><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></mrow></semantics></math></span></span>
+</div>
+```
+
+---
+
+### Example 10: Collection Container Grid Page
+
+#### Input Native Anytype Block JSON:
+```json
+{
+  "id": "collection_root",
+  "children": [
+    {
+      "id": "col1",
+      "type": "collection",
+      "items": [
+        { "id": "p1", "title": "Design Specs", "icon": "📐" },
+        { "id": "p2", "title": "API Reference", "icon": "⚡" }
+      ]
+    }
+  ]
+}
+```
+
+#### Compiled Static HTML Counterpart:
+```html
+<div class="collection-grid">
+  <a href="/design-specs" class="collection-card">
+    <span class="card-icon">📐</span>
+    <span class="card-title">Design Specs</span>
+  </a>
+  <a href="/api-reference" class="collection-card">
+    <span class="card-icon">⚡</span>
+    <span class="card-title">API Reference</span>
+  </a>
+</div>
+```
 
 ---
