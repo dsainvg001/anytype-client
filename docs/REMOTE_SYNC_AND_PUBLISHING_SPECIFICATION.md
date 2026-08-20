@@ -136,6 +136,126 @@ When a user executes `PublishingCreate`:
 
 ---
 
+### 4.4 Page Types & Block-to-Static HTML Conversion Examples
+
+Anytype supports multiple Object Types (e.g., **Standard Page**, **Note / Task List**, **Bookmarks / Gallery**, **Dataview / Database**). The compiler converts native block trees into semantic HTML static pages.
+
+#### Example 1: Standard Document Page (Headings, Text, Code, Callouts)
+
+##### Native Anytype Block Model (Input JSON):
+```json
+{
+  "id": "block_root",
+  "children": [
+    {
+      "id": "block_1",
+      "type": "text",
+      "style": "h1",
+      "text": "Welcome to My Documentation Page"
+    },
+    {
+      "id": "block_2",
+      "type": "text",
+      "style": "paragraph",
+      "text": "This is a local-first page published as a static website."
+    },
+    {
+      "id": "block_3",
+      "type": "callout",
+      "text": "Pro-tip: All links and media assets are resolved during static export.",
+      "fields": { "iconEmoji": "💡", "backgroundColor": "amber" }
+    }
+  ]
+}
+```
+
+##### Compiled Static Page (Output HTML):
+```html
+<article class="anytype-page" data-page-id="block_root">
+  <h1 class="block-h1">Welcome to My Documentation Page</h1>
+  <p class="block-paragraph">This is a local-first page published as a static website.</p>
+  <aside class="block-callout bg-amber">
+    <span class="callout-icon">💡</span>
+    <div class="callout-content">Pro-tip: All links and media assets are resolved during static export.</div>
+  </aside>
+</article>
+```
+
+---
+
+#### Example 2: Task List / Checklist Page
+
+##### Native Anytype Block Model (Input JSON):
+```json
+{
+  "id": "task_root",
+  "children": [
+    { "id": "t1", "type": "text", "style": "checkbox", "text": "Draft system API routes", "checked": true },
+    { "id": "t2", "type": "text", "style": "checkbox", "text": "Publish website to remote gateway", "checked": false }
+  ]
+}
+```
+
+##### Compiled Static Page (Output HTML):
+```html
+<ul class="anytype-task-list">
+  <li class="task-item is-completed">
+    <input type="checkbox" checked disabled />
+    <span class="task-text">Draft system API routes</span>
+  </li>
+  <li class="task-item">
+    <input type="checkbox" disabled />
+    <span class="task-text">Publish website to remote gateway</span>
+  </li>
+</ul>
+```
+
+---
+
+#### Example 3: Dataview / Database Table Page
+
+##### Native Anytype Block Model (Input JSON):
+```json
+{
+  "id": "dataview_block_1",
+  "type": "dataview",
+  "fields": { "layout": "table" },
+  "rows": [
+    { "id": "row_1", "title": "Project Alpha", "status": "In Progress", "assignee": "Alex" },
+    { "id": "row_2", "title": "Project Beta", "status": "Completed", "assignee": "Sarah" }
+  ]
+}
+```
+
+##### Compiled Static Page (Output HTML):
+```html
+<div class="anytype-dataview-table-wrapper">
+  <table class="anytype-dataview-table">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Status</th>
+        <th>Assignee</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a href="/project-alpha">Project Alpha</a></td>
+        <td><span class="tag tag-blue">In Progress</span></td>
+        <td>Alex</td>
+      </tr>
+      <tr>
+        <td><a href="/project-beta">Project Beta</a></td>
+        <td><span class="tag tag-green">Completed</span></td>
+        <td>Sarah</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+```
+
+---
+
 ## 5. Event Stream Payload Contracts for Sync & Publishing
 
 When sync or publishing operations run, the backend emits server-sent push events on the active event stream (`listenEvents`).
