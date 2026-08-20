@@ -256,6 +256,27 @@ When publishing a document to the web (`PublishingCreate`):
 
 ---
 
+### 3.1 Image & Media Asset Handling Pipeline
+
+When a page containing embedded images or media files is published:
+
+1. **Local Asset Decryption:**
+   - In local storage, images exist as encrypted binary file blocks or chunks (`FileUpload` storage model).
+   - During site generation, the local publisher function decrypts the binary image data into standard JPEG/PNG/WebP format.
+2. **Public Gateway Media Transfer:**
+   - The decrypted image files are uploaded alongside the site bundle to the public Gateway storage bucket or IPFS media node (`/assets/img_<fileId>.<ext>`).
+3. **URL Rewriting & HTML Rendering:**
+   - Internal local references (`anytype://file/<id>`) are rewritten to public CDN URLs (e.g., `https://pub.anytype.io/assets/img_<fileId>.png`) or relative bundle paths (`./assets/img_<fileId>.png`).
+   - The HTML compiler converts image blocks to:
+     ```html
+     <figure class="block-image-wrapper">
+       <img src="https://pub.anytype.io/assets/img_123.png" alt="Caption" loading="lazy" />
+       <figcaption class="image-caption">Caption text</figcaption>
+     </figure>
+     ```
+
+---
+
 ## 4. 10 Page/Block Types & Their Static HTML Counterparts
 
 Below are **10 concrete examples** showing the input native Anytype block JSON model alongside its corresponding compiled static HTML page output when published.
